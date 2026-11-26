@@ -1,9 +1,13 @@
 # `downloader.py`
 # Core download logic used by providers and UI
+import re
+
 import requests
-# from requests.auth import HTTPBasicAuth
 from qgis.PyQt.QtCore import QSettings, Qt
 from qgis.PyQt.QtWidgets import QApplication, QMessageBox
+
+# Requests to the OpenTopography API must not hang indefinitely.
+REQUEST_TIMEOUT = 60
 
 
 class Downloader:
@@ -45,17 +49,23 @@ class Downloader:
         return out_path
 
     def download_stream(self, url, out_path, progress_callback=None, cancel_callback=None):
-        r = requests.get(url, stream=True)
+        r = requests.get(url, stream=True, timeout=REQUEST_TIMEOUT)
 
         if r.status_code != 200:
-            import xml.etree.ElementTree as ET
-            root = ET.fromstring(r.text)
-            error = root.text.split(':')
+            # The API returns a small XML error body. We deliberately avoid
+            # parsing it with an XML parser (xml.etree is not safe against
+            # malicious/untrusted XML), and instead strip tags with a
+            # regex to extract a human-readable message.
+            message = re.sub(r'<[^>]+>', ' ', r.text).strip()
+            if ':' in message:
+                message = message.split(':', 1)[1].strip()
+            if not message:
+                message = f"Request failed with status code {r.status_code}"
 
             QMessageBox.critical(
                 None,
                 "Error",
-                error[1],
+                message,
                 (
                     QMessageBox.StandardButton.Ok),
             )
