@@ -6,7 +6,6 @@
  Downloads SRTM Tiles from NASA Server
                               -------------------
         begin                : 2017-12-30
-        git sha              : $Format:%H$
         copyright            : (C) 2017 by Dr. Horst Duester
         email                : horst.duester@kappasys.ch
  ***************************************************************************/
@@ -22,13 +21,11 @@
 """
 
 
-# noinspection PyPep8Naming
 def classFactory(iface):  # pylint: disable=invalid-name
-    """Load SrtmDownloader class from file SrtmDownloader.
+    """Load the SrtmDownloader plugin class.
 
     :param iface: A QGIS interface instance.
     :type iface: QgsInterface
     """
-    #
     from .srtm_downloader import SrtmDownloader
     return SrtmDownloader(iface)

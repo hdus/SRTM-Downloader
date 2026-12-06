@@ -1,4 +1,3 @@
-#!/usr/bin/python
 # -*- coding: utf-8 -*-
 """
 /***************************************************************************
@@ -7,241 +6,487 @@
  Downloads SRTM Tiles from NASA Server
                               -------------------
         begin                : 2017-12-30
-        git sha              : $Format:%H$
         copyright            : (C) 2017 by Dr. Horst Duester
         email                : horst.duester@kappasys.ch
  ***************************************************************************/
 
 /***************************************************************************
  *                                                                         *
- *   This program is free software; you can redistribute it and/or modify *
- *   it under the terms of the GNU General Public License as published by *
- *   the Free Software Foundation; either version 2 of the License, or    *
- *   (at your option) any later version.                                  *
+ *   This program is free software; you can redistribute it and/or modify  *
+ *   it under the terms of the GNU General Public License as published by  *
+ *   the Free Software Foundation; either version 2 of the License, or     *
+ *   (at your option) any later version.                                   *
  *                                                                         *
  ***************************************************************************/
 """
-import math
+import html
 import os
 import tempfile
-from os.path import expanduser
 
-from qgis.PyQt import uic
-from qgis.PyQt.QtCore import pyqtSlot, QSettings
-from qgis.PyQt.QtWidgets import (
-    QDialog,
-    QMessageBox,
-    QFileDialog,
-    QDialogButtonBox,
-)
 from qgis.core import (
+    Qgis,
+    QgsApplication,
     QgsCoordinateReferenceSystem,
-    QgsCoordinateTransform,
-    QgsLayerTreeLayer,
     QgsProject,
     QgsRasterLayer,
+    QgsRectangle,
+)
+from qgis.gui import QgsExtentWidget
+from qgis.PyQt import uic
+from qgis.PyQt.QtCore import QSettings, Qt, pyqtSlot
+from qgis.PyQt.QtGui import QFont, QPalette, QPixmap
+from qgis.PyQt.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QLineEdit,
 )
 
 from .about.do_about import About
 from .about.metadata import Metadata
+from .dem_types import DEM_TYPES, area_km2, dem_type, output_file_name
 from .downloader import Downloader
 
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
     os.path.dirname(__file__), 'srtm_downloader_dialog_base.ui'))
 
+SETTINGS = '/SRTM-Downloader/'
+WGS84 = 'EPSG:4326'
+
+# colours for the status line (readable on light and dark themes)
+COLOR_ERROR = '#d64541'
+COLOR_WARNING = '#e08a00'
+
+API_KEY_URL = 'https://portal.opentopography.org/requestService?service=api'
+
+# Styles use palette roles, so they follow the QGIS light/dark theme.
+STYLE = '''
+QFrame#frm_status {
+    border: 1px solid palette(mid);
+    border-radius: 6px;
+    background: palette(base);
+}
+QPushButton#btn_download, QPushButton#btn_close {
+    min-height: 26px;
+    padding: 4px 18px;
+}
+QPushButton#btn_download {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+    border: 1px solid palette(highlight);
+    border-radius: 4px;
+    font-weight: 600;
+}
+QPushButton#btn_download:hover { border-color: palette(dark); }
+QPushButton#btn_download:disabled {
+    background: palette(button);
+    color: palette(mid);
+    border-color: palette(mid);
+}
+QPushButton#btn_download[running="true"] {
+    background: #c0392b;
+    border-color: #c0392b;
+    color: white;
+}
+QProgressBar {
+    border: none;
+    border-radius: 3px;
+    background: palette(window);
+}
+QProgressBar::chunk {
+    border-radius: 3px;
+    background: palette(highlight);
+}
+'''
+
 
 class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
-    """
-    Class documentation goes here.
-    """
+    """Main dialog of the SRTM-Downloader."""
 
     def __init__(self, iface, parent=None):
-        """
-        Constructor
-
-        @param parent reference to the parent widget
-        @type QWidget
-        """
-        super(SrtmDownloaderDialogBase, self).__init__(parent)
+        super().__init__(parent)
         self.setupUi(self)
         self.iface = iface
-        self.username = None
-        self.password = None
-        self.success = False
-        self.cancelled = False
-        self.dir = tempfile.gettempdir()
-        self.btn_download.setEnabled(False)
-        self.request_is_aborted = False
-        self.is_error = None
-
-        self.spb_east.valueChanged.connect(self.coordinates_valid)
-        self.spb_west.valueChanged.connect(self.coordinates_valid)
-        self.spb_north.valueChanged.connect(self.coordinates_valid)
-        self.spb_south.valueChanged.connect(self.coordinates_valid)
-
-        self.setWindowTitle("SRTM-Downloader %s" % (Metadata().version()))
-        self.lne_SRTM_path.setText(tempfile.gettempdir())
-        self.min_tile = ''
-        self.max_tile = ''
-        self.n_tiles = 0
-        self.button_box.button(QDialogButtonBox.StandardButton.Close).setEnabled(True)
-        self.button_box.button(QDialogButtonBox.StandardButton.Abort).setEnabled(False)
         self.settings = QSettings()
-        self.init_gui()
-
         self.downloader = Downloader(self)
+        self.about = None
 
-    def init_gui(self):
-        dem_dict = {
-            "SRTMGL3": "SRTM GL3 90m",
-            "SRTMGL1": "SRTM GL1 30m",
-            "SRTMGL1_E": "SRTM GL1 Ellipsoidal 30m",
-            "AW3D30": "ALOS World 3D 30m",
-            "AW3D30_E": "ALOS World 3D Ellipsoidal, 30m",
-            "SRTM15Plus": "Global Bathymetry SRTM15+ V2.1 500m",
-            "NASADEM": "NASADEM Global DEM",
-            "COP30": "Copernicus Global DSM 30m",
-            "COP90": "Copernicus Global DSM 90m",
-            "EU_DTM": "DTM 30m",
-            "GEDI_L3": "DTM 1000m",
-            "GEBCOIceTopo": "Global Bathymetry 500m",
-            "GEBCOSubIceTopo": "Global Bathymetry 500m",
-            "CA_MRDEM_DSM": "DSM 30m",
-            "CA_MRDEM_DTM": "DTM 30m",
-        }
+        version = Metadata().version()
+        self.setWindowTitle(f'SRTM-Downloader {version}')
+
+        self._init_look(version)
+        self._init_dem_types()
+        self._init_api_key()
+        self._init_extent()
+        self._init_output()
+        self._init_buttons()
+
+        self.downloader.progress.connect(self._on_progress)
+        self.downloader.finished.connect(self._on_finished)
+        self.downloader.failed.connect(self._on_failed)
+        self.downloader.canceled.connect(self._on_canceled)
+
+        self._set_running(False)
+        self.validate()
+        self.resize(self.width(), self.sizeHint().height())
+
+    # ------------------------------------------------------------------
+    # setup
+    # ------------------------------------------------------------------
+    def _init_look(self, version):
+        """Header, section titles, muted hint texts and style sheet."""
+        self.setStyleSheet(STYLE)
+        plugin_dir = os.path.dirname(__file__)
+
+        icon = QPixmap(os.path.join(plugin_dir, 'icon.png'))
+        if not icon.isNull():
+            ratio = self.devicePixelRatioF()
+            icon = icon.scaled(int(44 * ratio), int(44 * ratio),
+                               Qt.AspectRatioMode.KeepAspectRatio,
+                               Qt.TransformationMode.SmoothTransformation)
+            icon.setDevicePixelRatio(ratio)
+            self.lbl_header_icon.setPixmap(icon)
+
+        base = self.font().pointSizeF()
+        title_font = QFont(self.font())
+        title_font.setPointSizeF(base * 1.5)
+        title_font.setWeight(QFont.Weight.DemiBold)
+        self.lbl_title.setFont(title_font)
+        self.lbl_title.setText(f'SRTM-Downloader <small>{version}</small>')
+
+        section_font = QFont(self.font())
+        section_font.setWeight(QFont.Weight.DemiBold)
+        section_font.setPointSizeF(base * 1.1)
+        for label in (self.lbl_sec_dataset, self.lbl_sec_extent,
+                      self.lbl_sec_output):
+            label.setFont(section_font)
+            label.setContentsMargins(0, 8, 0, 0)
+
+        # muted secondary texts
+        color = self.palette().color(QPalette.ColorRole.WindowText)
+        color.setAlpha(150)
+        muted = f'color: {color.name(color.NameFormat.HexArgb)};'
+        small = QFont(self.font())
+        small.setPointSizeF(base * 0.92)
+        for label in (self.lbl_subtitle, self.lbl_dem_info,
+                      self.lbl_api_link, self.lbl_file_name):
+            label.setStyleSheet(muted)
+            label.setFont(small)
+
+        self.lbl_api_link.setText(
+            '<a href="{0}">{1}</a>'.format(
+                API_KEY_URL,
+                self.tr('Get a free API key from OpenTopography')))
+
+        self.btn_about.setIcon(
+            QgsApplication.getThemeIcon('/mActionHelpContents.svg'))
+        self.btn_about.setText(self.tr('About'))
+        self.btn_about.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+
+        for label in (self.lbl_subtitle, self.lbl_api_link):
+            label.setWordWrap(False)
+
+    def _align_form_labels(self):
+        """Give the labels of all form sections the same width."""
+        labels = (self.label_8, self.label_6, self.label_5)
+        width = max(label.sizeHint().width() for label in labels)
+        for label in labels:
+            label.setMinimumWidth(width)
+            label.setAlignment(Qt.AlignmentFlag.AlignRight
+                               | Qt.AlignmentFlag.AlignVCenter)
+
+    def _init_dem_types(self):
         self.cmb_demtype.clear()
+        for dem in DEM_TYPES:
+            self.cmb_demtype.addItem(dem.label, dem.key)
 
-        for key, desc in dem_dict.items():
-            self.cmb_demtype.addItem(f"{key} ({desc})", key)
+        index = self.cmb_demtype.findData(
+            self.settings.value(SETTINGS + 'dem', 'COP30'))
+        self.cmb_demtype.setCurrentIndex(max(index, 0))
+        self.cmb_demtype.currentIndexChanged.connect(self.validate)
 
-        index = self.cmb_demtype.findData(self.settings.value('/SRTM-Downloader/dem'))
-        if index >= 0:
-            self.cmb_demtype.setCurrentIndex(index)
+    def _init_api_key(self):
+        self.lne_api_key.setPlaceholderText(
+            self.tr('OpenTopography API key (required)'))
+        self.lne_api_key.blockSignals(True)
+        self.lne_api_key.setText(
+            self.settings.value(SETTINGS + 'api_key', '', type=str))
+        self.lne_api_key.blockSignals(False)
 
-        self.lne_api_key.setText(self.settings.value('/SRTM-Downloader/api_key'))
+        self._show_key_action = self.lne_api_key.addAction(
+            QgsApplication.getThemeIcon('/mActionShowAllLayers.svg'),
+            QLineEdit.ActionPosition.TrailingPosition)
+        self._show_key_action.setCheckable(True)
+        self._show_key_action.setToolTip(self.tr('Show/hide API key'))
+        self._show_key_action.toggled.connect(self._toggle_api_key)
 
-    @pyqtSlot()
-    def on_button_box_rejected(self):
-        """
-        Slot documentation goes here.
-        """
-        selected_dem = self.cmb_demtype.currentData()
-        self.settings.setValue('/SRTM-Downloader/dem', selected_dem)
-        self.settings.setValue('/SRTM-Downloader/api_key', self.lne_api_key.text())
-        self.reject()
+    def _init_extent(self):
+        canvas = self.iface.mapCanvas()
+        crs = canvas.mapSettings().destinationCrs()
 
-    @pyqtSlot()
-    def on_btn_extent_clicked(self):
-        """
-        Slot documentation goes here.
-        """
-        crs_dest = QgsCoordinateReferenceSystem(4326)  # WGS84
-        crs_src = self.iface.mapCanvas().mapSettings().destinationCrs()
-        xform = QgsCoordinateTransform()
-        xform.setSourceCrs(crs_src)
-        xform.setDestinationCrs(crs_dest)
+        self.extent_widget = QgsExtentWidget(
+            self, QgsExtentWidget.WidgetStyle.ExpandedStyle)
+        self.extent_widget.setMapCanvas(canvas)
+        self.extent_widget.setOutputCrs(QgsCoordinateReferenceSystem(WGS84))
+        self.extent_widget.setCurrentExtent(canvas.extent(), crs)
+        self.extent_widget.setOriginalExtent(canvas.extent(), crs)
+        self.lyt_extent.addWidget(self.extent_widget)
 
-        extent = xform.transform(self.iface.mapCanvas().extent())
-
-        self.spb_west.setValue(math.floor(extent.xMinimum()))
-        self.spb_east.setValue(math.ceil(extent.xMaximum()))
-        self.spb_south.setValue(math.floor(extent.yMinimum()))
-        self.spb_north.setValue(math.ceil(extent.yMaximum()))
-
-    def coordinates_valid(self, text):
-        if self.spb_north.value() < -56 and self.spb_south.value() < -56:
-            QMessageBox.warning(
-                None,
-                self.tr("Box out of covered area"),
-                self.tr("The area you have defined is completely outside the area covered by the SRTM tiles."),
-                QMessageBox.StandardButtons(
-                    QMessageBox.StandardButton.Cancel))
-            self.btn_download.setEnabled(False)
-        elif self.spb_north.value() > 59 or self.spb_south.value() < -56 and self.spb_north.value() != 0:
-            res = QMessageBox.warning(
-                None,
-                self.tr("Box out of covered area"),
-                self.tr(
-                    "The area you have defined is partly outside the area covered by the SRTM tiles. "
-                    "Do you like to continue?"
-                ),
-                QMessageBox.StandardButtons(
-                    QMessageBox.StandardButton.No |
-                    QMessageBox.StandardButton.Yes))
-            if res == QMessageBox.StandardButton.Yes:
-                self.btn_download.setEnabled(True)
-            else:
-                self.btn_download.setEnabled(False)
+        stored = self.settings.value(SETTINGS + 'extent', '', type=str)
+        rect = self._rect_from_string(stored)
+        if rect is not None:
+            self.extent_widget.setOutputExtentFromUser(
+                rect, QgsCoordinateReferenceSystem(WGS84))
         else:
-            self.btn_download.setEnabled(True)
+            self.extent_widget.setOutputExtentFromCurrent()
 
-    def get_tiles(self):
-        product = self.cmb_demtype.currentData()
-        out_path = '{}/{}.tiff'.format(self.lne_SRTM_path.text(), product)
+        self.extent_widget.extentChanged.connect(self.validate)
+        # hide the dialog while the user draws the extent on the canvas
+        self.extent_widget.toggleDialogVisibility.connect(self.setVisible)
 
-        image = self.downloader.download_opentopo_globaldem(
-            product,
-            self.spb_south.value(),
-            self.spb_north.value(),
-            self.spb_west.value(),
-            self.spb_east.value(),
-            out_path,
-        )
+    def _init_output(self):
+        self.lne_SRTM_path.setText(
+            self.settings.value(SETTINGS + 'output_dir', '', type=str))
+        self.lne_SRTM_path.textChanged.connect(self.validate)
+        self.btn_file_dialog.setIcon(
+            QgsApplication.getThemeIcon('/mActionFileOpen.svg'))
+        self.btn_file_dialog.setToolTip(self.tr('Select output directory'))
+        self.chk_load_image.setChecked(
+            self.settings.value(SETTINGS + 'load_image', True, type=bool))
 
-        self.load_image_to_canvas(image)
-        self.button_box.button(QDialogButtonBox.StandardButton.Close).setEnabled(True)
+    def _init_buttons(self):
+        self.btn_close.clicked.connect(self.close)
+        self._align_form_labels()
 
-        return True
+        # wide enough for both texts, so the button does not jump
+        texts = (self.tr('Download'), self.tr('Cancel'))
+        metrics = self.btn_download.fontMetrics()
+        width = max(metrics.horizontalAdvance(t) for t in texts)
+        self.btn_download.setMinimumWidth(width + 56)
 
-    def load_image_to_canvas(self, image_path=None):
-        rlayer = QgsRasterLayer(image_path, "DEM")
+    # ------------------------------------------------------------------
+    # helpers
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _rect_from_string(value):
+        try:
+            west, south, east, north = (float(v) for v in value.split(','))
+        except ValueError:
+            return None
+        rect = QgsRectangle(west, south, east, north)
+        return None if rect.isEmpty() else rect
 
-        QgsProject.instance().addMapLayer(rlayer, False)
-        layer_tree = self.iface.layerTreeCanvasBridge().rootGroup()
-        layer_tree.insertChildNode(0, QgsLayerTreeLayer(rlayer))
+    def _bbox(self):
+        """Return (south, north, west, east) of the extent in WGS 84."""
+        rect = self.extent_widget.outputExtent()
+        return (rect.yMinimum(), rect.yMaximum(),
+                rect.xMinimum(), rect.xMaximum())
 
-        if not rlayer.isValid():
-            print("Layer failed to load!")
+    def _output_dir(self):
+        return self.lne_SRTM_path.text().strip() or tempfile.gettempdir()
 
+    def _output_path(self):
+        south, north, west, east = self._bbox()
+        name = output_file_name(
+            self.cmb_demtype.currentData(), south, north, west, east)
+        base, ext = os.path.splitext(os.path.join(self._output_dir(), name))
+        path, counter = base + ext, 1
+        while os.path.exists(path):
+            path = f'{base}_{counter}{ext}'
+            counter += 1
+        return path
+
+    def _set_status(self, text, color=None):
+        text = html.escape(text)
+        if color:
+            text = f'<span style="color:{color};">{text}</span>'
+        self.lbl_status.setText(text)
+
+    def _set_running(self, running):
+        for widget in (self.wdg_dataset, self.wdg_extent, self.wdg_output,
+                       self.btn_close):
+            widget.setEnabled(not running)
+
+        self.btn_download.setText(
+            self.tr('Cancel') if running else self.tr('Download'))
+        self.btn_download.setProperty('running', running)
+        self.btn_download.setEnabled(True)
+        self.btn_download.style().unpolish(self.btn_download)
+        self.btn_download.style().polish(self.btn_download)
+
+        self.progress_bar.setVisible(running)
+        if running:
+            self.progress_bar.setRange(0, 0)
+            self.progress_bar.setValue(0)
+
+    def _save_settings(self):
+        south, north, west, east = self._bbox()
+        self.settings.setValue(SETTINGS + 'dem',
+                               self.cmb_demtype.currentData())
+        self.settings.setValue(SETTINGS + 'api_key', self.lne_api_key.text())
+        self.settings.setValue(SETTINGS + 'output_dir',
+                               self.lne_SRTM_path.text().strip())
+        self.settings.setValue(SETTINGS + 'load_image',
+                               self.chk_load_image.isChecked())
+        self.settings.setValue(SETTINGS + 'extent',
+                               f'{west},{south},{east},{north}')
+
+    # ------------------------------------------------------------------
+    # validation
+    # ------------------------------------------------------------------
+    def validate(self, *_args):
+        """Check the input, update hints and enable the download button."""
+        dem = dem_type(self.cmb_demtype.currentData())
+        if dem is None or self.downloader.is_running():
+            return False
+
+        self.lbl_dem_info.setText(
+            self.tr('Resolution: {0} · Coverage: {1}').format(
+                dem.resolution, dem.coverage))
+
+        south, north, west, east = self._bbox()
+        error = None
+        warning = None
+
+        if not self.lne_api_key.text().strip():
+            error = self.tr('Please enter your OpenTopography API key.')
+        elif not self.extent_widget.isValid() or north <= south \
+                or east <= west:
+            error = self.tr('Please define a valid area of interest.')
+        elif not os.path.isdir(self._output_dir()):
+            error = self.tr('The output directory does not exist.')
+        elif dem.overlaps(south, north) is False:
+            error = self.tr('The area you have defined is completely '
+                            'outside the area covered by {0}.').format(
+                                dem.name)
+        elif dem.covers(south, north) is False:
+            warning = self.tr('The area you have defined is partly '
+                              'outside the area covered by {0}.').format(
+                                  dem.name)
+
+        self.lbl_file_name.setText(
+            os.path.basename(self._output_path()) if error is None else '')
+
+        if error:
+            self._set_status(error, COLOR_ERROR)
+        else:
+            area = self.tr('Area: {0:,.0f} km²').format(
+                area_km2(south, north, west, east))
+            if warning:
+                self._set_status(f'{area} – {warning}', COLOR_WARNING)
+            else:
+                self._set_status(area)
+
+        self.btn_download.setEnabled(error is None)
+        return error is None
+
+    # ------------------------------------------------------------------
+    # download
+    # ------------------------------------------------------------------
     @pyqtSlot()
     def on_btn_download_clicked(self):
-        """
-        Slot documentation goes here.
-        """
-        self.min_tile = ''
-        self.max_tile = ''
-        self.button_box.setEnabled(True)
-        self.button_box.button(QDialogButtonBox.StandardButton.Close).setEnabled(False)
-        self.button_box.button(QDialogButtonBox.StandardButton.Abort).setEnabled(True)
-        self.get_tiles()
+        if self.downloader.is_running():
+            self.downloader.cancel()
+            return
+        if not self.validate():
+            return
+        self._save_settings()
+
+        south, north, west, east = self._bbox()
+        self._set_running(True)
+        self._set_status(self.tr('Waiting for OpenTopography …'))
+        self.downloader.start(
+            self.cmb_demtype.currentData(), south, north, west, east,
+            self.lne_api_key.text().strip(), self._output_path())
+
+    def _on_progress(self, received, total):
+        megabytes = received / 1048576
+        if total > 0:
+            self.progress_bar.setRange(0, 100)
+            self.progress_bar.setValue(int(received * 100 / total))
+            self._set_status(self.tr('Downloading … {0:.1f} of {1:.1f} MB')
+                             .format(megabytes, total / 1048576))
+        elif received > 0:
+            self._set_status(
+                self.tr('Downloading … {0:.1f} MB').format(megabytes))
+
+    def _on_finished(self, path):
+        self._set_running(False)
+        self.validate()
+        self._set_status(self.tr('Saved: {0}').format(path))
+
+        if self.chk_load_image.isChecked():
+            name = os.path.splitext(os.path.basename(path))[0]
+            layer = QgsRasterLayer(path, name)
+            if layer.isValid():
+                QgsProject.instance().addMapLayer(layer)
+            else:
+                self.iface.messageBar().pushMessage(
+                    'SRTM-Downloader',
+                    self.tr('The downloaded file could not be loaded: {0}')
+                    .format(path),
+                    Qgis.MessageLevel.Warning)
+                return
+
+        self.iface.messageBar().pushMessage(
+            'SRTM-Downloader',
+            self.tr('DEM downloaded: {0}').format(path),
+            Qgis.MessageLevel.Success, 5)
+
+    def _on_failed(self, message):
+        self._set_running(False)
+        self.validate()
+        self._set_status(self.tr('Download failed: {0}').format(message),
+                         COLOR_ERROR)
+
+    def _on_canceled(self):
+        self._set_running(False)
+        self.validate()
+        self._set_status(self.tr('Download canceled.'), COLOR_WARNING)
+
+    # ------------------------------------------------------------------
+    # slots
+    # ------------------------------------------------------------------
+    def _toggle_api_key(self, visible):
+        self.lne_api_key.setEchoMode(
+            QLineEdit.EchoMode.Normal if visible
+            else QLineEdit.EchoMode.Password)
+        self._show_key_action.setIcon(QgsApplication.getThemeIcon(
+            '/mActionHideAllLayers.svg' if visible
+            else '/mActionShowAllLayers.svg'))
+
+    @pyqtSlot(str)
+    def on_lne_api_key_textChanged(self, text):
+        self.settings.setValue(SETTINGS + 'api_key', text)
+        self.validate()
 
     @pyqtSlot()
     def on_btn_file_dialog_clicked(self):
-        """
-        Slot documentation goes here.
-        """
-        home = expanduser("~")
-        self.dir = QFileDialog.getExistingDirectory(
-            None, self.tr("Open Directory"),
-            home,
-            QFileDialog.Option.ShowDirsOnly | QFileDialog.Option.DontResolveSymlinks)
-
-        self.lne_SRTM_path.setText(self.dir)
+        start = self.lne_SRTM_path.text().strip() or os.path.expanduser('~')
+        directory = QFileDialog.getExistingDirectory(
+            self, self.tr('Open Directory'), start,
+            QFileDialog.Option.ShowDirsOnly
+            | QFileDialog.Option.DontResolveSymlinks)
+        if directory:
+            self.lne_SRTM_path.setText(directory)
 
     @pyqtSlot()
     def on_btn_about_clicked(self):
-        """
-        Slot documentation goes here.
-        """
-        self.about = About()
+        if self.about is None:
+            self.about = About(self)
         self.about.exec()
 
-    @pyqtSlot(str)
-    def on_lne_api_key_textChanged(self, p0):
-        """
-        Slot documentation goes here.
+    def showEvent(self, event):
+        """Refresh the 'current extent' with the actual map canvas."""
+        canvas = self.iface.mapCanvas()
+        self.extent_widget.setCurrentExtent(
+            canvas.extent(), canvas.mapSettings().destinationCrs())
+        super().showEvent(event)
 
-        @param p0 DESCRIPTION
-        @type str
-        """
-        self.settings.setValue('/SRTM-Downloader/api_key', p0)
+    def reject(self):
+        """Esc / close: cancel a running download, then close."""
+        if self.downloader.is_running():
+            self.downloader.cancel()
+            return
+        self._save_settings()
+        super().reject()

@@ -1,36 +1,25 @@
-# This file contains metadata for your plugin. Since 
-# version 2.0 of QGIS this is the proper way to supply 
-# information about a plugin. The old method of 
-# embedding metadata in __init__.py will 
-# is no longer supported since version 2.0.
-# This file should be included when you package your plugin.# Mandatory items:
-
 [general]
 name=SRTM-Downloader
 qgisMinimumVersion=4.0
 qgisMaximumVersion=4.99
 supportsQt6=True
-description=Downloads SRTM Tiles from NASA Server
-version=4.0.4
+description=Downloads global elevation models (SRTM, NASADEM, Copernicus, ALOS, GEBCO …) from OpenTopography
+version=4.0.5
 author=Dr. Horst Duester
 email=horst.duester@kappasys.ch
 
-about=Plugin for download of SRTM Tiles from NASA
+about=Downloads a DEM extract for any area of interest from the OpenTopography Global DEM API and loads it into QGIS. Supported datasets: SRTM GL1/GL3, NASADEM, Copernicus GLO-30/GLO-90, ALOS World 3D, Continental Europe DTM, GEDI L3, Canada MRDEM, SRTM15+ and GEBCO. The area can be taken from the map canvas, a layer or drawn on the map. A free OpenTopography API key is required (https://portal.opentopography.org/requestService?service=api).
 
 tracker=https://github.com/hdus/SRTM-Downloader/issues
 repository=https://github.com/hdus/SRTM-Downloader
+homepage=https://www.kappasys.ch/SRTM-Downloader
 
-# Installs QPIP (https://github.com/opengisch/qpip), das wiederum requirements.txt
-# (defusedxml) automatisch installiert. Ohne QPIP funktioniert das Plugin dank
-# Fallback in downloader.py trotzdem, nutzt dann aber xml.etree statt defusedxml.
-plugin_dependencies=qpip
-
-# End of mandatory metadata
-
-# Recommended items:
-
-# Uncomment the following line and add your changelog:
 changelog=
+  4.0.5
+  - Asynchronous download via QGIS network manager (proxy support, abort, progress)
+  - No external Python dependencies anymore (requests/defusedxml/QPIP removed)
+  - Extent from canvas, layer or drawn on map; coverage check per dataset
+  - Fixed: download without API key, abort button, "Load DEM" checkbox, unload
   4.0.4
   - add QPIP-based pip_dependencies (requirements.txt: defusedxml)
   4.0.3
@@ -39,18 +28,11 @@ changelog=
   - fix Flake8 violations
   4.0.1
   - security issues fixed
-  4.0.0 
+  4.0.0
   - Initial release for QGIS 4
-    
-# Tags are comma separated with spaces allowed
-tags=python
 
-homepage=https://github.com/hdus/SRTM-Downloader/wiki
+tags=dem, srtm, elevation, terrain, opentopography, copernicus, nasadem, download
 category=Plugins
 icon=icon.png
-# experimental flag
 experimental=False
-
-# deprecated flag (applies to the whole plugin, not just a single version)
 deprecated=False
-
