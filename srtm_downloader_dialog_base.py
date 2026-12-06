@@ -26,12 +26,10 @@ import tempfile
 from qgis.core import (
     Qgis,
     QgsApplication,
-    QgsCoordinateReferenceSystem,
     QgsProject,
     QgsRasterLayer,
     QgsRectangle,
 )
-from qgis.gui import QgsExtentWidget
 from qgis.PyQt import uic
 from qgis.PyQt.QtCore import QSettings, Qt, pyqtSlot
 from qgis.PyQt.QtGui import QFont, QPalette, QPixmap
@@ -45,12 +43,12 @@ from .about.do_about import About
 from .about.metadata import Metadata
 from .dem_types import DEM_TYPES, area_km2, dem_type, output_file_name
 from .downloader import Downloader
+from .extent_selector import SOURCE_CANVAS, SOURCE_MANUAL, ExtentSelector
 
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
     os.path.dirname(__file__), 'srtm_downloader_dialog_base.ui'))
 
 SETTINGS = '/SRTM-Downloader/'
-WGS84 = 'EPSG:4326'
 
 # colours for the status line (readable on light and dark themes)
 COLOR_ERROR = '#d64541'
@@ -188,7 +186,8 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
 
     def _align_form_labels(self):
         """Give the labels of all form sections the same width."""
-        labels = (self.label_8, self.label_6, self.label_5)
+        labels = (self.label_8, self.label_6, self.label_5,
+                  *self.extent_widget.labels)
         width = max(label.sizeHint().width() for label in labels)
         for label in labels:
             label.setMinimumWidth(width)
@@ -221,24 +220,20 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
         self._show_key_action.toggled.connect(self._toggle_api_key)
 
     def _init_extent(self):
-        canvas = self.iface.mapCanvas()
-        crs = canvas.mapSettings().destinationCrs()
-
-        self.extent_widget = QgsExtentWidget(
-            self, QgsExtentWidget.WidgetStyle.ExpandedStyle)
-        self.extent_widget.setMapCanvas(canvas)
-        self.extent_widget.setOutputCrs(QgsCoordinateReferenceSystem(WGS84))
-        self.extent_widget.setCurrentExtent(canvas.extent(), crs)
-        self.extent_widget.setOriginalExtent(canvas.extent(), crs)
+        self.extent_widget = ExtentSelector(self.iface, self)
         self.lyt_extent.addWidget(self.extent_widget)
 
-        stored = self.settings.value(SETTINGS + 'extent', '', type=str)
-        rect = self._rect_from_string(stored)
-        if rect is not None:
-            self.extent_widget.setOutputExtentFromUser(
-                rect, QgsCoordinateReferenceSystem(WGS84))
+        source = self.settings.value(
+            SETTINGS + 'extent_source', SOURCE_CANVAS, type=str)
+        rect = self._rect_from_string(
+            self.settings.value(SETTINGS + 'extent', '', type=str))
+        if rect is not None and source != SOURCE_CANVAS:
+            # layer, drawn or manual: keep the last area
+            self.extent_widget.setOutputExtent(rect)
+            self.extent_widget.setSource(SOURCE_MANUAL)
         else:
-            self.extent_widget.setOutputExtentFromCurrent()
+            self.extent_widget.setSource(SOURCE_CANVAS)
+            self.extent_widget.refresh()
 
         self.extent_widget.extentChanged.connect(self.validate)
         # hide the dialog while the user draws the extent on the canvas
@@ -328,6 +323,8 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
                                self.lne_SRTM_path.text().strip())
         self.settings.setValue(SETTINGS + 'load_image',
                                self.chk_load_image.isChecked())
+        self.settings.setValue(SETTINGS + 'extent_source',
+                               self.extent_widget.source())
         self.settings.setValue(SETTINGS + 'extent',
                                f'{west},{south},{east},{north}')
 
@@ -477,10 +474,8 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
         self.about.exec()
 
     def showEvent(self, event):
-        """Refresh the 'current extent' with the actual map canvas."""
-        canvas = self.iface.mapCanvas()
-        self.extent_widget.setCurrentExtent(
-            canvas.extent(), canvas.mapSettings().destinationCrs())
+        """Follow the map canvas / layer if that is the selected source."""
+        self.extent_widget.refresh()
         super().showEvent(event)
 
     def reject(self):
@@ -488,5 +483,6 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
         if self.downloader.is_running():
             self.downloader.cancel()
             return
+        self.extent_widget.cancelDrawing()
         self._save_settings()
         super().reject()

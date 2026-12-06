@@ -44,6 +44,58 @@
         <translation>Plugin-Ressourcen:</translation>
     </message>
 </context><context>
+    <name>ExtentSelector</name>
+    <message>
+        <location filename="../extent_selector.py" line="87" />
+        <source>Map canvas extent</source>
+        <translation>Kartenausschnitt</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="88" />
+        <source>Layer extent</source>
+        <translation>Layer-Ausdehnung</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="89" />
+        <source>Draw on map</source>
+        <translation>Auf Karte zeichnen</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="90" />
+        <source>Manual input</source>
+        <translation>Manuelle Eingabe</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="102" />
+        <source>Source:</source>
+        <translation>Quelle:</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="114" />
+        <source>North</source>
+        <translation>Nord</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="115" />
+        <source>South</source>
+        <translation>Süd</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="116" />
+        <source>West</source>
+        <translation>West</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="117" />
+        <source>East</source>
+        <translation>Ost</translation>
+    </message>
+    <message>
+        <location filename="../extent_selector.py" line="122" />
+        <source>Coordinates:</source>
+        <translation>Koordinaten:</translation>
+    </message>
+</context><context>
     <name>SrtmDownloader</name>
     <message>
         <location filename="../srtm_downloader.py" line="65" />
@@ -58,121 +110,121 @@
 </context><context>
     <name>SrtmDownloaderDialogBase</name>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="177" />
+        <location filename="../srtm_downloader_dialog_base.py" line="176" />
         <source>Get a free API key from OpenTopography</source>
         <translation>Kostenlosen API-Key bei OpenTopography beantragen</translation>
     </message>
     <message>
         <location filename="../srtm_downloader_dialog_base.ui" line="0" />
-        <location filename="../srtm_downloader_dialog_base.py" line="181" />
+        <location filename="../srtm_downloader_dialog_base.py" line="180" />
         <source>About</source>
         <translation>Über</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="206" />
+        <location filename="../srtm_downloader_dialog_base.py" line="209" />
         <source>OpenTopography API key (required)</source>
         <translation>OpenTopography-API-Key (erforderlich)</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="216" />
+        <location filename="../srtm_downloader_dialog_base.py" line="219" />
         <source>Show/hide API key</source>
         <translation>API-Key anzeigen/verbergen</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="249" />
+        <location filename="../srtm_downloader_dialog_base.py" line="248" />
         <source>Select output directory</source>
         <translation>Ausgabeverzeichnis wählen</translation>
     </message>
     <message>
         <location filename="../srtm_downloader_dialog_base.ui" line="0" />
-        <location filename="../srtm_downloader_dialog_base.py" line="307" />
-        <location filename="../srtm_downloader_dialog_base.py" line="258" />
+        <location filename="../srtm_downloader_dialog_base.py" line="306" />
+        <location filename="../srtm_downloader_dialog_base.py" line="257" />
         <source>Download</source>
         <translation>Herunterladen</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="307" />
-        <location filename="../srtm_downloader_dialog_base.py" line="258" />
+        <location filename="../srtm_downloader_dialog_base.py" line="306" />
+        <location filename="../srtm_downloader_dialog_base.py" line="257" />
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="340" />
+        <location filename="../srtm_downloader_dialog_base.py" line="341" />
         <source>Resolution: {0} · Coverage: {1}</source>
         <translation>Auflösung: {0} · Abdeckung: {1}</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="348" />
+        <location filename="../srtm_downloader_dialog_base.py" line="349" />
         <source>Please enter your OpenTopography API key.</source>
         <translation>Bitte den OpenTopography-API-Key eingeben.</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="351" />
+        <location filename="../srtm_downloader_dialog_base.py" line="352" />
         <source>Please define a valid area of interest.</source>
         <translation>Bitte ein gültiges Interessengebiet festlegen.</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="353" />
+        <location filename="../srtm_downloader_dialog_base.py" line="354" />
         <source>The output directory does not exist.</source>
         <translation>Das Ausgabeverzeichnis existiert nicht.</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="355" />
+        <location filename="../srtm_downloader_dialog_base.py" line="356" />
         <source>The area you have defined is completely outside the area covered by {0}.</source>
         <translation>Das definierte Gebiet liegt vollständig ausserhalb des von {0} abgedeckten Bereichs.</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="359" />
+        <location filename="../srtm_downloader_dialog_base.py" line="360" />
         <source>The area you have defined is partly outside the area covered by {0}.</source>
         <translation>Das definierte Gebiet liegt teilweise ausserhalb des von {0} abgedeckten Bereichs.</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="369" />
+        <location filename="../srtm_downloader_dialog_base.py" line="370" />
         <source>Area: {0:,.0f} km²</source>
         <translation>Fläche: {0:,.0f} km²</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="393" />
+        <location filename="../srtm_downloader_dialog_base.py" line="394" />
         <source>Waiting for OpenTopography …</source>
         <translation>Warte auf OpenTopography …</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="403" />
+        <location filename="../srtm_downloader_dialog_base.py" line="404" />
         <source>Downloading … {0:.1f} of {1:.1f} MB</source>
         <translation>Herunterladen … {0:.1f} von {1:.1f} MB</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="407" />
+        <location filename="../srtm_downloader_dialog_base.py" line="408" />
         <source>Downloading … {0:.1f} MB</source>
         <translation>Herunterladen … {0:.1f} MB</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="412" />
+        <location filename="../srtm_downloader_dialog_base.py" line="413" />
         <source>Saved: {0}</source>
         <translation>Gespeichert: {0}</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="422" />
+        <location filename="../srtm_downloader_dialog_base.py" line="423" />
         <source>The downloaded file could not be loaded: {0}</source>
         <translation>Die heruntergeladene Datei konnte nicht geladen werden: {0}</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="429" />
+        <location filename="../srtm_downloader_dialog_base.py" line="430" />
         <source>DEM downloaded: {0}</source>
         <translation>DEM heruntergeladen: {0}</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="435" />
+        <location filename="../srtm_downloader_dialog_base.py" line="436" />
         <source>Download failed: {0}</source>
         <translation>Download fehlgeschlagen: {0}</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="441" />
+        <location filename="../srtm_downloader_dialog_base.py" line="442" />
         <source>Download canceled.</source>
         <translation>Download abgebrochen.</translation>
     </message>
     <message>
-        <location filename="../srtm_downloader_dialog_base.py" line="463" />
+        <location filename="../srtm_downloader_dialog_base.py" line="464" />
         <source>Open Directory</source>
         <translation>Verzeichnis öffnen</translation>
     </message>

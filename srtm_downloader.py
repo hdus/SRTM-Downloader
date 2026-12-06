@@ -76,6 +76,7 @@ class SrtmDownloader:
         """Remove the plugin menu item, icon, dialog and translator."""
         if self.dlg is not None:
             self.dlg.downloader.cancel()
+            self.dlg.extent_widget.cancelDrawing()
             self.dlg.close()
             self.dlg.deleteLater()
             self.dlg = None
