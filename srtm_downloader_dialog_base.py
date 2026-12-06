@@ -24,7 +24,6 @@ import os
 import tempfile
 
 from qgis.core import (
-    Qgis,
     QgsApplication,
     QgsProject,
     QgsRasterLayer,
@@ -40,6 +39,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from .about.do_about import About
+from .compat import MSG_SUCCESS, MSG_WARNING
 from .about.metadata import Metadata
 from .dem_types import DEM_TYPES, area_km2, dem_type, output_file_name
 from .downloader import Downloader
@@ -145,6 +145,8 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
             self.lbl_header_icon.setPixmap(icon)
 
         base = self.font().pointSizeF()
+        if base <= 0:  # font defined in pixels
+            base = 10.0
         title_font = QFont(self.font())
         title_font.setPointSizeF(base * 1.5)
         title_font.setWeight(QFont.Weight.DemiBold)
@@ -161,8 +163,8 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
 
         # muted secondary texts
         color = self.palette().color(QPalette.ColorRole.WindowText)
-        color.setAlpha(150)
-        muted = f'color: {color.name(color.NameFormat.HexArgb)};'
+        muted = (f'color: rgba({color.red()}, {color.green()}, '
+                 f'{color.blue()}, 150);')
         small = QFont(self.font())
         small.setPointSizeF(base * 0.92)
         for label in (self.lbl_subtitle, self.lbl_dem_info,
@@ -422,13 +424,13 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
                     'SRTM-Downloader',
                     self.tr('The downloaded file could not be loaded: {0}')
                     .format(path),
-                    Qgis.MessageLevel.Warning)
+                    MSG_WARNING)
                 return
 
         self.iface.messageBar().pushMessage(
             'SRTM-Downloader',
             self.tr('DEM downloaded: {0}').format(path),
-            Qgis.MessageLevel.Success, 5)
+            MSG_SUCCESS, 5)
 
     def _on_failed(self, message):
         self._set_running(False)

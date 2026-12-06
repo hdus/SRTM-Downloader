@@ -25,7 +25,6 @@ A combo box chooses the source (map canvas, layer extent, drawn on the map
 or entered manually); four spin boxes show and edit the bounding box.
 """
 from qgis.core import (
-    Qgis,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsCsException,
@@ -44,6 +43,8 @@ from qgis.PyQt.QtWidgets import (
     QSizePolicy,
     QWidget,
 )
+
+from .compat import spatial_layer_filter
 
 WGS84 = 'EPSG:4326'
 
@@ -92,7 +93,7 @@ class ExtentSelector(QWidget):
             QComboBox.SizeAdjustPolicy.AdjustToContents)
 
         self.cmb_layer = QgsMapLayerComboBox(self)
-        self.cmb_layer.setFilters(Qgis.LayerFilter.SpatialLayer)
+        self.cmb_layer.setFilters(spatial_layer_filter())
         self.cmb_layer.setSizePolicy(QSizePolicy.Policy.Expanding,
                                      QSizePolicy.Policy.Fixed)
 

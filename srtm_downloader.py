@@ -23,8 +23,8 @@ import os
 
 from qgis.PyQt.QtCore import QCoreApplication, QSettings, QTranslator
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction
 
+from .compat import QAction
 from .srtm_downloader_dialog_base import SrtmDownloaderDialogBase
 
 MENU = 'SRTM-Downloader'

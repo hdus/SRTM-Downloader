@@ -1,6 +1,6 @@
 [general]
 name=SRTM-Downloader
-qgisMinimumVersion=4.0
+qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 supportsQt6=True
 description=Downloads global elevation models (SRTM, NASADEM, Copernicus, ALOS, GEBCO …) from OpenTopography
@@ -16,6 +16,7 @@ homepage=https://www.kappasys.ch/SRTM-Downloader
 
 changelog=
   4.0.5
+  - Compatible with QGIS 3.22+ (Qt5) and QGIS 4 (Qt6)
   - Asynchronous download via QGIS network manager (proxy support, abort, progress)
   - No external Python dependencies anymore (requests/defusedxml/QPIP removed)
   - Extent from canvas, layer or drawn on map; coverage check per dataset

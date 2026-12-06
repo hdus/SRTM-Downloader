@@ -4,6 +4,8 @@ QGIS plugin that downloads global elevation models from the
 [OpenTopography Global DEM API](https://portal.opentopography.org/apidocs/)
 and loads them into QGIS.
 
+Requires QGIS 3.22 or newer; runs on QGIS 3 (Qt5) and QGIS 4 (Qt6).
+
 Supported datasets: SRTM GL1/GL3 (incl. ellipsoidal), NASADEM,
 Copernicus GLO-30/GLO-90, ALOS World 3D, Continental Europe DTM, GEDI L3,
 Canada MRDEM DSM/DTM, SRTM15+ and GEBCO.
