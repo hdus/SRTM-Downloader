@@ -17,6 +17,8 @@ homepage=https://www.kappasys.ch/SRTM-Downloader
 changelog=
   4.0.5
   - Compatible with QGIS 3.22+ (Qt5) and QGIS 4 (Qt6)
+  - Complete translations: German, French, Spanish, Portuguese
+  - Area and download size shown in the number format of the QGIS locale
   - Asynchronous download via QGIS network manager (proxy support, abort, progress)
   - No external Python dependencies anymore (requests/defusedxml/QPIP removed)
   - Extent from canvas, layer or drawn on map; coverage check per dataset

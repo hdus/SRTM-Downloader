@@ -30,7 +30,7 @@ from qgis.core import (
     QgsRectangle,
 )
 from qgis.PyQt import uic
-from qgis.PyQt.QtCore import QSettings, Qt, pyqtSlot
+from qgis.PyQt.QtCore import QLocale, QSettings, Qt, pyqtSlot
 from qgis.PyQt.QtGui import QFont, QPalette, QPixmap
 from qgis.PyQt.QtWidgets import (
     QDialog,
@@ -54,7 +54,8 @@ SETTINGS = '/SRTM-Downloader/'
 COLOR_ERROR = '#d64541'
 COLOR_WARNING = '#e08a00'
 
-API_KEY_URL = 'https://portal.opentopography.org/requestService?service=api'
+OPENTOPOGRAPHY_SIGNUP_URL = (
+    'https://portal.opentopography.org/requestService?service=api')
 
 # Styles use palette roles, so they follow the QGIS light/dark theme.
 STYLE = '''
@@ -95,6 +96,11 @@ QProgressBar::chunk {
     background: palette(highlight);
 }
 '''
+
+
+def format_number(value, decimals=0):
+    """Number in the format of the QGIS locale (e.g. 77'865 / 77 865 / 4,2)."""
+    return QLocale().toString(float(value), 'f', decimals)
 
 
 class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
@@ -174,7 +180,7 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
 
         self.lbl_api_link.setText(
             '<a href="{0}">{1}</a>'.format(
-                API_KEY_URL,
+                OPENTOPOGRAPHY_SIGNUP_URL,
                 self.tr('Get a free API key from OpenTopography')))
 
         self.btn_about.setIcon(
@@ -339,9 +345,14 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
         if dem is None or self.downloader.is_running():
             return False
 
+        coverage = {
+            'global': self.tr('global'),
+            'Europe': self.tr('Europe'),
+            'Canada': self.tr('Canada'),
+        }.get(dem.coverage, dem.coverage)
         self.lbl_dem_info.setText(
             self.tr('Resolution: {0} · Coverage: {1}').format(
-                dem.resolution, dem.coverage))
+                dem.resolution, coverage))
 
         south, north, west, east = self._bbox()
         error = None
@@ -369,8 +380,8 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
         if error:
             self._set_status(error, COLOR_ERROR)
         else:
-            area = self.tr('Area: {0:,.0f} km²').format(
-                area_km2(south, north, west, east))
+            area = self.tr('Area: {0} km²').format(
+                format_number(area_km2(south, north, west, east)))
             if warning:
                 self._set_status(f'{area} – {warning}', COLOR_WARNING)
             else:
@@ -403,11 +414,13 @@ class SrtmDownloaderDialogBase(QDialog, FORM_CLASS):
         if total > 0:
             self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(int(received * 100 / total))
-            self._set_status(self.tr('Downloading … {0:.1f} of {1:.1f} MB')
-                             .format(megabytes, total / 1048576))
+            self._set_status(self.tr('Downloading … {0} of {1} MB').format(
+                format_number(megabytes, 1),
+                format_number(total / 1048576, 1)))
         elif received > 0:
             self._set_status(
-                self.tr('Downloading … {0:.1f} MB').format(megabytes))
+                self.tr('Downloading … {0} MB').format(
+                    format_number(megabytes, 1)))
 
     def _on_finished(self, path):
         self._set_running(False)
